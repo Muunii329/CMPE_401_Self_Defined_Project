@@ -16,6 +16,13 @@ def inspect_mat_file(filepath):
     return mat
 
 
+def _safe_array(obj, attr):
+    val = getattr(obj, attr, None)
+    if val is None:
+        return np.array([], dtype=np.float64)
+    return np.atleast_1d(val).astype(np.float64)
+
+
 def extract_battery_features(filepath, eol_ratio=0.70):
     mat = sio.loadmat(filepath, squeeze_me=True, struct_as_record=False)
     keys = [k for k in mat.keys() if not k.startswith("__")]
@@ -35,33 +42,40 @@ def extract_battery_features(filepath, eol_ratio=0.70):
             continue
 
         if c_type == "charge":
-            v = np.atleast_1d(getattr(data, "Voltage_measured", [0.0]))
-            i = np.atleast_1d(getattr(data, "Current_measured", [0.0]))
-            t = np.atleast_1d(getattr(data, "Temperature_measured", [0.0]))
-            tm = np.atleast_1d(getattr(data, "Time", [0.0]))
-            last_charge_v = float(np.mean(v))
-            last_charge_i = float(np.mean(i))
-            last_charge_t = float(np.max(t))
-            last_charge_dur = float(tm[-1] - tm[0]) if len(tm) > 1 else 0.0
+            v = _safe_array(data, "Voltage_measured")
+            i = _safe_array(data, "Current_measured")
+            t = _safe_array(data, "Temperature_measured")
+            tm = _safe_array(data, "Time")
+            if v.size > 0:
+                last_charge_v = float(np.mean(v))
+            if i.size > 0:
+                last_charge_i = float(np.mean(i))
+            if t.size > 0:
+                last_charge_t = float(np.max(t))
+            if tm.size > 1:
+                last_charge_dur = float(tm[-1] - tm[0])
 
         elif c_type == "discharge":
-            if not hasattr(data, "Capacity"):
+            cap_arr = _safe_array(data, "Capacity")
+            if cap_arr.size == 0:
                 continue
-            cap = float(np.atleast_1d(data.Capacity)[0])
+            cap = float(cap_arr[0])
             if np.isnan(cap) or cap <= 0:
                 continue
 
-            v = np.atleast_1d(getattr(data, "Voltage_measured", [0.0]))
-            i = np.atleast_1d(getattr(data, "Current_measured", [0.0]))
-            t = np.atleast_1d(getattr(data, "Temperature_measured", [0.0]))
-            tm = np.atleast_1d(getattr(data, "Time", [0.0]))
+            v = _safe_array(data, "Voltage_measured")
+            i = _safe_array(data, "Current_measured")
+            t = _safe_array(data, "Temperature_measured")
+            tm = _safe_array(data, "Time")
+            if v.size == 0 or i.size == 0 or t.size == 0:
+                continue
 
             v_mean = float(np.mean(v))
             v_min = float(np.min(v))
             i_mean = float(np.mean(i))
             t_mean = float(np.mean(t))
             t_max = float(np.max(t))
-            dis_dur = float(tm[-1] - tm[0]) if len(tm) > 1 else 0.0
+            dis_dur = float(tm[-1] - tm[0]) if tm.size > 1 else 0.0
 
             records.append([
                 cap,
