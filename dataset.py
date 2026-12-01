@@ -1,0 +1,140 @@
+import glob
+import os
+import numpy as np
+import scipy.io as sio
+import torch
+from torch.utils.data import Dataset
+
+
+def inspect_mat_file(filepath):
+    mat = sio.loadmat(filepath, squeeze_me=True, struct_as_record=False)
+    keys = [k for k in mat.keys() if not k.startswith("__")]
+    print(f"File: {os.path.basename(filepath)} | Top-level keys: {keys}")
+    for k in keys:
+        obj = mat[k]
+        print(f"  Key '{k}': type={type(obj)}, shape={getattr(obj, 'shape', 'scalar')}")
+    return mat
+
+
+def extract_battery_features(filepath, eol_ratio=0.70):
+    mat = sio.loadmat(filepath, squeeze_me=True, struct_as_record=False)
+    keys = [k for k in mat.keys() if not k.startswith("__")]
+    root = mat[keys[0]]
+
+    cycles = getattr(root, "cycle", root)
+    records = []
+    last_charge_v = 0.0
+    last_charge_i = 0.0
+    last_charge_t = 0.0
+    last_charge_dur = 0.0
+
+    for c in np.atleast_1d(cycles):
+        c_type = str(getattr(c, "type", "")).strip().lower()
+        data = getattr(c, "data", None)
+        if data is None:
+            continue
+
+        if c_type == "charge":
+            v = np.atleast_1d(getattr(data, "Voltage_measured", [0.0]))
+            i = np.atleast_1d(getattr(data, "Current_measured", [0.0]))
+            t = np.atleast_1d(getattr(data, "Temperature_measured", [0.0]))
+            tm = np.atleast_1d(getattr(data, "Time", [0.0]))
+            last_charge_v = float(np.mean(v))
+            last_charge_i = float(np.mean(i))
+            last_charge_t = float(np.max(t))
+            last_charge_dur = float(tm[-1] - tm[0]) if len(tm) > 1 else 0.0
+
+        elif c_type == "discharge":
+            if not hasattr(data, "Capacity"):
+                continue
+            cap = float(np.atleast_1d(data.Capacity)[0])
+            if np.isnan(cap) or cap <= 0:
+                continue
+
+            v = np.atleast_1d(getattr(data, "Voltage_measured", [0.0]))
+            i = np.atleast_1d(getattr(data, "Current_measured", [0.0]))
+            t = np.atleast_1d(getattr(data, "Temperature_measured", [0.0]))
+            tm = np.atleast_1d(getattr(data, "Time", [0.0]))
+
+            v_mean = float(np.mean(v))
+            v_min = float(np.min(v))
+            i_mean = float(np.mean(i))
+            t_mean = float(np.mean(t))
+            t_max = float(np.max(t))
+            dis_dur = float(tm[-1] - tm[0]) if len(tm) > 1 else 0.0
+
+            records.append([
+                cap,
+                v_mean,
+                v_min,
+                i_mean,
+                t_mean,
+                t_max,
+                dis_dur,
+                last_charge_v,
+                last_charge_i,
+                last_charge_t,
+                last_charge_dur,
+            ])
+
+    features = np.array(records, dtype=np.float32)
+    initial_cap = features[0, 0]
+    eol_threshold = initial_cap * eol_ratio
+
+    eol_indices = np.where(features[:, 0] <= eol_threshold)[0]
+    eol_cycle = int(eol_indices[0]) if len(eol_indices) > 0 else len(features) - 1
+
+    features = features[: eol_cycle + 1]
+    total_cycles = len(features)
+    rul = np.arange(total_cycles - 1, -1, -1, dtype=np.float32)
+
+    soh = (features[:, 0] / initial_cap).reshape(-1, 1)
+    cap_diff = np.diff(features[:, 0], prepend=features[0, 0]).reshape(-1, 1)
+    features = np.hstack([features, soh, cap_diff])
+
+    return features, rul
+
+
+def load_all_batteries(data_dir, eol_ratio=0.70):
+    mat_files = sorted(glob.glob(os.path.join(data_dir, "*.mat")))
+    if not mat_files:
+        raise FileNotFoundError(f"No .mat files found in {data_dir}")
+
+    batteries = {}
+    for path in mat_files:
+        name = os.path.splitext(os.path.basename(path))[0]
+        feats, rul = extract_battery_features(path, eol_ratio=eol_ratio)
+        batteries[name] = {"features": feats, "rul": rul}
+    return batteries
+
+
+class BatteryRULDataset(Dataset):
+    def __init__(self, battery_dict, battery_names, seq_len=16, mean=None, std=None):
+        self.seq_len = seq_len
+        all_X = []
+        all_y = []
+
+        raw_train_feats = [battery_dict[b]["features"] for b in battery_names]
+        if mean is None or std is None:
+            concat = np.vstack(raw_train_feats)
+            self.mean = concat.mean(axis=0, keepdims=True)
+            self.std = concat.std(axis=0, keepdims=True) + 1e-8
+        else:
+            self.mean = mean
+            self.std = std
+
+        for name in battery_names:
+            feats = (battery_dict[name]["features"] - self.mean) / self.std
+            rul = battery_dict[name]["rul"]
+            for i in range(len(feats) - seq_len + 1):
+                all_X.append(feats[i : i + seq_len])
+                all_y.append(rul[i + seq_len - 1])
+
+        self.X = torch.tensor(np.array(all_X), dtype=torch.float32)
+        self.y = torch.tensor(np.array(all_y), dtype=torch.float32).unsqueeze(-1)
+
+    def __len__(self):
+        return len(self.X)
+
+    def __getitem__(self, idx):
+        return self.X[idx], self.y[idx]
