@@ -26,6 +26,8 @@ def _safe_array(obj, attr):
 def extract_battery_features(filepath, eol_ratio=0.70):
     mat = sio.loadmat(filepath, squeeze_me=True, struct_as_record=False)
     keys = [k for k in mat.keys() if not k.startswith("__")]
+    if not keys:
+        return None, None
     root = mat[keys[0]]
 
     cycles = getattr(root, "cycle", root)
@@ -91,6 +93,9 @@ def extract_battery_features(filepath, eol_ratio=0.70):
                 last_charge_dur,
             ])
 
+    if not records:
+        return None, None
+
     features = np.array(records, dtype=np.float32)
     initial_cap = features[0, 0]
     eol_threshold = initial_cap * eol_ratio
@@ -109,16 +114,25 @@ def extract_battery_features(filepath, eol_ratio=0.70):
     return features, rul
 
 
-def load_all_batteries(data_dir, eol_ratio=0.70):
+def load_all_batteries(data_dir, eol_ratio=0.70, min_cycles=16):
     mat_files = sorted(glob.glob(os.path.join(data_dir, "*.mat")))
     if not mat_files:
         raise FileNotFoundError(f"No .mat files found in {data_dir}")
 
     batteries = {}
+    skipped = []
     for path in mat_files:
         name = os.path.splitext(os.path.basename(path))[0]
         feats, rul = extract_battery_features(path, eol_ratio=eol_ratio)
+        if feats is None or len(feats) < min_cycles:
+            skipped.append(name)
+            continue
         batteries[name] = {"features": feats, "rul": rul}
+
+    if skipped:
+        print(f"Skipped {len(skipped)} short/invalid files (<{min_cycles} valid cycles): {skipped}")
+    if not batteries:
+        raise ValueError("No valid batteries met the minimum cycle length requirement.")
     return batteries
 
 
@@ -143,6 +157,9 @@ class BatteryRULDataset(Dataset):
             for i in range(len(feats) - seq_len + 1):
                 all_X.append(feats[i : i + seq_len])
                 all_y.append(rul[i + seq_len - 1])
+
+        if not all_X:
+            raise ValueError(f"No sliding windows created for batteries {battery_names} with seq_len={seq_len}")
 
         self.X = torch.tensor(np.array(all_X), dtype=torch.float32)
         self.y = torch.tensor(np.array(all_y), dtype=torch.float32).unsqueeze(-1)
