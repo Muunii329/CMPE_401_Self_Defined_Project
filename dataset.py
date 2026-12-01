@@ -20,7 +20,8 @@ def _safe_array(obj, attr):
     val = getattr(obj, attr, None)
     if val is None:
         return np.array([], dtype=np.float64)
-    return np.atleast_1d(val).astype(np.float64)
+    arr = np.atleast_1d(val).astype(np.float64)
+    return arr[np.isfinite(arr)]
 
 
 def extract_battery_features(filepath, eol_ratio=0.70):
@@ -62,7 +63,7 @@ def extract_battery_features(filepath, eol_ratio=0.70):
             if cap_arr.size == 0:
                 continue
             cap = float(cap_arr[0])
-            if np.isnan(cap) or cap <= 0:
+            if not np.isfinite(cap) or cap <= 0:
                 continue
 
             v = _safe_array(data, "Voltage_measured")
@@ -110,6 +111,7 @@ def extract_battery_features(filepath, eol_ratio=0.70):
     soh = (features[:, 0] / initial_cap).reshape(-1, 1)
     cap_diff = np.diff(features[:, 0], prepend=features[0, 0]).reshape(-1, 1)
     features = np.hstack([features, soh, cap_diff])
+    features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
 
     return features, rul
 
@@ -146,13 +148,14 @@ class BatteryRULDataset(Dataset):
         if mean is None or std is None:
             concat = np.vstack(raw_train_feats)
             self.mean = concat.mean(axis=0, keepdims=True)
-            self.std = concat.std(axis=0, keepdims=True) + 1e-8
+            self.std = np.where(concat.std(axis=0, keepdims=True) < 1e-6, 1.0, concat.std(axis=0, keepdims=True))
         else:
             self.mean = mean
             self.std = std
 
         for name in battery_names:
             feats = (battery_dict[name]["features"] - self.mean) / self.std
+            feats = np.nan_to_num(feats, nan=0.0, posinf=0.0, neginf=0.0)
             rul = battery_dict[name]["rul"]
             for i in range(len(feats) - seq_len + 1):
                 all_X.append(feats[i : i + seq_len])
