@@ -18,13 +18,22 @@ def set_seed(seed=42):
     torch.cuda.manual_seed_all(seed)
 
 
+def build_folds(names, max_folds=5):
+    if len(names) <= max_folds:
+        return [[b] for b in names]
+    folds = [[] for _ in range(max_folds)]
+    for idx, b in enumerate(names):
+        folds[idx % max_folds].append(b)
+    return folds
+
+
 def train_one_fold(
     batteries,
     train_names,
     val_names,
     seq_len=16,
-    batch_size=32,
-    epochs=150,
+    batch_size=64,
+    epochs=100,
     lr=1e-3,
     device="cpu",
 ):
@@ -75,14 +84,15 @@ def train_one_fold(
         history["train_loss"].append(train_loss)
         history["val_loss"].append(val_loss)
 
-        if val_loss < best_val_loss:
+        if val_loss <= best_val_loss or best_state is None:
             best_val_loss = val_loss
             best_state = {
-                "model_state_dict": model.state_dict(),
+                "model_state_dict": {k: v.cpu() for k, v in model.state_dict().items()},
                 "mean": train_ds.mean,
                 "std": train_ds.std,
                 "input_dim": input_dim,
                 "seq_len": seq_len,
+                "val_batteries": val_names,
             }
 
     return best_state, history
@@ -93,14 +103,16 @@ def main():
     parser.add_argument("--data_dir", type=str, default="data")
     parser.add_argument("--save_dir", type=str, default="checkpoints")
     parser.add_argument("--seq_len", type=int, default=16)
-    parser.add_argument("--epochs", type=int, default=150)
-    parser.add_argument("--batch_size", type=int, default=32)
+    parser.add_argument("--epochs", type=int, default=100)
+    parser.add_argument("--batch_size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--max_folds", type=int, default=5)
     parser.add_argument("--inspect_only", action="store_true")
     args = parser.parse_args()
 
     set_seed(42)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Using device: {device}")
 
     if args.inspect_only:
         import glob
@@ -109,30 +121,41 @@ def main():
         return
 
     os.makedirs(args.save_dir, exist_ok=True)
-    batteries = load_all_batteries(args.data_dir)
+    batteries = load_all_batteries(args.data_dir, min_cycles=args.seq_len)
     names = list(batteries.keys())
-    print(f"Loaded {len(names)} batteries: {names}")
+    print(f"Loaded {len(names)} valid batteries: {names}")
 
+    folds = build_folds(names, max_folds=args.max_folds)
     all_histories = {}
-    for test_battery in names:
-        train_batteries = [b for b in names if b != test_battery]
-        print(f"Training Leave-One-Out fold | Test Battery: {test_battery}")
+    fold_map = {}
+
+    for fold_idx, val_batteries in enumerate(folds):
+        train_batteries = [b for b in names if b not in val_batteries]
+        print(f"Training Fold {fold_idx + 1}/{len(folds)} | Held-out Test Batteries: {val_batteries}")
         best_state, history = train_one_fold(
             batteries=batteries,
             train_names=train_batteries,
-            val_names=[test_battery],
+            val_names=val_batteries,
             seq_len=args.seq_len,
             batch_size=args.batch_size,
             epochs=args.epochs,
             lr=args.lr,
             device=device,
         )
-        ckpt_path = os.path.join(args.save_dir, f"model_test_{test_battery}.pt")
-        torch.save(best_state, ckpt_path)
-        all_histories[test_battery] = history
+        ckpt_name = f"model_fold_{fold_idx}.pt"
+        torch.save(best_state, os.path.join(args.save_dir, ckpt_name))
+        all_histories[f"fold_{fold_idx}"] = history
+        fold_map[f"fold_{fold_idx}"] = {
+            "checkpoint": ckpt_name,
+            "test_batteries": val_batteries,
+        }
+
+    with open(os.path.join(args.save_dir, "folds.json"), "w") as f:
+        json.dump(fold_map, f, indent=2)
 
     with open(os.path.join(args.save_dir, "training_history.json"), "w") as f:
         json.dump(all_histories, f, indent=2)
+
     print(f"Training complete. Checkpoints saved to {args.save_dir}/")
 
 
