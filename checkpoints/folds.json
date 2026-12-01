@@ -1,0 +1,59 @@
+{
+  "fold_0": {
+    "checkpoint": "model_fold_0.pt",
+    "test_batteries": [
+      "B0005",
+      "B0026",
+      "B0031",
+      "B0038",
+      "B0043",
+      "B0048",
+      "B0055"
+    ]
+  },
+  "fold_1": {
+    "checkpoint": "model_fold_1.pt",
+    "test_batteries": [
+      "B0006",
+      "B0027",
+      "B0032",
+      "B0039",
+      "B0044",
+      "B0049",
+      "B0056"
+    ]
+  },
+  "fold_2": {
+    "checkpoint": "model_fold_2.pt",
+    "test_batteries": [
+      "B0007",
+      "B0028",
+      "B0033",
+      "B0040",
+      "B0045",
+      "B0051"
+    ]
+  },
+  "fold_3": {
+    "checkpoint": "model_fold_3.pt",
+    "test_batteries": [
+      "B0018",
+      "B0029",
+      "B0034",
+      "B0041",
+      "B0046",
+      "B0053"
+    ]
+  },
+  "fold_4": {
+    "checkpoint": "model_fold_4.pt",
+    "test_batteries": [
+      "B0025",
+      "B0030",
+      "B0036",
+      "B0042",
+      "B0047",
+      "B0054"
+    ]
+  }
+}
