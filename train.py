@@ -64,6 +64,8 @@ def train_one_fold(
             optimizer.zero_grad()
             preds, _ = model(X_b)
             loss = criterion(preds, y_b)
+            if torch.isnan(loss):
+                continue
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
@@ -84,7 +86,7 @@ def train_one_fold(
         history["train_loss"].append(train_loss)
         history["val_loss"].append(val_loss)
 
-        if val_loss <= best_val_loss or best_state is None:
+        if np.isfinite(val_loss) and (val_loss <= best_val_loss or best_state is None):
             best_val_loss = val_loss
             best_state = {
                 "model_state_dict": {k: v.cpu() for k, v in model.state_dict().items()},
