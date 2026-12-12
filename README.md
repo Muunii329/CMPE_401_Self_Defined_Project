@@ -39,7 +39,6 @@ Several bugs in the original repository were identified and fixed before running
 - `evaluate.py`: Evaluates saved checkpoints, runs the feature-set and architecture ablations, performs over/underfitting and error stratification checks, and writes metrics and figures to `results/`.
 - `checkpoints/`: Saved Nested LOBO PyTorch ensemble checkpoints (`model_test_*.pt`) and `training_history.json`.
 - `results/`: Exported metrics (`metrics.json`, `ablation_results.json`, `error_analysis.json`, `dataset_audit.json`) and five summary plots.
-- `report/CMPE_401_Battery_RUL_Report.pdf`: Final IEEE-style two-column technical report (generated via `report/generate_report.py`).
 
 ## Usage Instructions
 
