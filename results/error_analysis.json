@@ -1,0 +1,141 @@
+{
+  "stage": {
+    "Early (>80)": {
+      "count": 113,
+      "ridge": {
+        "RMSE": 31.799,
+        "MAE": 30.481,
+        "R2": -2.001,
+        "Bias": -15.82
+      },
+      "cnn_bilstm_attn": {
+        "RMSE": 37.63,
+        "MAE": 31.99,
+        "R2": -3.2024,
+        "Bias": -31.406
+      }
+    },
+    "Mid (40-80)": {
+      "count": 222,
+      "ridge": {
+        "RMSE": 20.667,
+        "MAE": 18.226,
+        "R2": -2.1436,
+        "Bias": -2.17
+      },
+      "cnn_bilstm_attn": {
+        "RMSE": 18.226,
+        "MAE": 14.417,
+        "R2": -1.4447,
+        "Bias": -2.502
+      }
+    },
+    "Late (<40)": {
+      "count": 240,
+      "ridge": {
+        "RMSE": 16.414,
+        "MAE": 14.8,
+        "R2": -1.0218,
+        "Bias": -0.402
+      },
+      "cnn_bilstm_attn": {
+        "RMSE": 13.173,
+        "MAE": 11.098,
+        "R2": -0.3023,
+        "Bias": 3.017
+      }
+    }
+  },
+  "regeneration": {
+    "Normal Fade": {
+      "count": 516,
+      "ridge": {
+        "RMSE": 21.923,
+        "MAE": 19.351,
+        "R2": 0.5802,
+        "Bias": -4.724
+      },
+      "cnn_bilstm_attn": {
+        "RMSE": 22.397,
+        "MAE": 17.039,
+        "R2": 0.5619,
+        "Bias": -6.188
+      }
+    },
+    "Regeneration Jump (>0.015Ah)": {
+      "count": 59,
+      "ridge": {
+        "RMSE": 20.886,
+        "MAE": 17.917,
+        "R2": 0.5797,
+        "Bias": 1.217
+      },
+      "cnn_bilstm_attn": {
+        "RMSE": 16.753,
+        "MAE": 11.639,
+        "R2": 0.7296,
+        "Bias": -3.171
+      }
+    }
+  },
+  "ridge_alpha_sweep": [
+    {
+      "alpha": 0.01,
+      "train_rmse": 6.083,
+      "val_rmse": 30.741
+    },
+    {
+      "alpha": 0.1,
+      "train_rmse": 6.086,
+      "val_rmse": 30.431
+    },
+    {
+      "alpha": 1.0,
+      "train_rmse": 6.177,
+      "val_rmse": 28.217
+    },
+    {
+      "alpha": 10.0,
+      "train_rmse": 7.282,
+      "val_rmse": 21.612
+    },
+    {
+      "alpha": 50.0,
+      "train_rmse": 9.059,
+      "val_rmse": 19.775
+    },
+    {
+      "alpha": 100.0,
+      "train_rmse": 10.095,
+      "val_rmse": 20.075
+    },
+    {
+      "alpha": 500.0,
+      "train_rmse": 15.124,
+      "val_rmse": 20.636
+    },
+    {
+      "alpha": 1000.0,
+      "train_rmse": 18.854,
+      "val_rmse": 22.534
+    }
+  ],
+  "mean_attention_weights": [
+    0.0911,
+    0.0724,
+    0.0678,
+    0.0663,
+    0.0653,
+    0.0646,
+    0.0638,
+    0.0631,
+    0.0625,
+    0.0618,
+    0.0609,
+    0.0597,
+    0.0579,
+    0.0551,
+    0.0502,
+    0.0376
+  ]
+}

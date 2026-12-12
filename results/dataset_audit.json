@@ -1,0 +1,342 @@
+[
+  {
+    "battery": "B0005",
+    "valid_cycles": 168,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.856,
+    "min_cap": 1.287,
+    "status": "included",
+    "reason": "Valid 24C 2A run-to-failure trajectory"
+  },
+  {
+    "battery": "B0006",
+    "valid_cycles": 168,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 2.035,
+    "min_cap": 1.154,
+    "status": "included",
+    "reason": "Valid 24C 2A run-to-failure trajectory"
+  },
+  {
+    "battery": "B0007",
+    "valid_cycles": 168,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.891,
+    "min_cap": 1.4,
+    "status": "included",
+    "reason": "Valid 24C 2A run-to-failure trajectory"
+  },
+  {
+    "battery": "B0018",
+    "valid_cycles": 132,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.855,
+    "min_cap": 1.341,
+    "status": "included",
+    "reason": "Valid 24C 2A run-to-failure trajectory"
+  },
+  {
+    "battery": "B0025",
+    "valid_cycles": 28,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.849,
+    "min_cap": 1.768,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (28 valid discharge cycles)"
+  },
+  {
+    "battery": "B0026",
+    "valid_cycles": 28,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.817,
+    "min_cap": 1.386,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (28 valid discharge cycles)"
+  },
+  {
+    "battery": "B0027",
+    "valid_cycles": 28,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.823,
+    "min_cap": 1.77,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (28 valid discharge cycles)"
+  },
+  {
+    "battery": "B0028",
+    "valid_cycles": 28,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.805,
+    "min_cap": 1.717,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (28 valid discharge cycles)"
+  },
+  {
+    "battery": "B0029",
+    "valid_cycles": 40,
+    "empty_capacity_records": 0,
+    "ambient_c": 43.0,
+    "max_cap": 1.845,
+    "min_cap": 1.612,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (40 valid discharge cycles)"
+  },
+  {
+    "battery": "B0030",
+    "valid_cycles": 40,
+    "empty_capacity_records": 0,
+    "ambient_c": 43.0,
+    "max_cap": 1.782,
+    "min_cap": 1.563,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (40 valid discharge cycles)"
+  },
+  {
+    "battery": "B0031",
+    "valid_cycles": 40,
+    "empty_capacity_records": 0,
+    "ambient_c": 43.0,
+    "max_cap": 1.833,
+    "min_cap": 1.667,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (40 valid discharge cycles)"
+  },
+  {
+    "battery": "B0032",
+    "valid_cycles": 40,
+    "empty_capacity_records": 0,
+    "ambient_c": 43.0,
+    "max_cap": 1.894,
+    "min_cap": 1.636,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (40 valid discharge cycles)"
+  },
+  {
+    "battery": "B0033",
+    "valid_cycles": 197,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.885,
+    "min_cap": 0.068,
+    "status": "included",
+    "reason": "Valid 24C 2A run-to-failure trajectory"
+  },
+  {
+    "battery": "B0034",
+    "valid_cycles": 197,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 1.82,
+    "min_cap": 0.746,
+    "status": "included",
+    "reason": "Valid 24C 2A run-to-failure trajectory"
+  },
+  {
+    "battery": "B0036",
+    "valid_cycles": 197,
+    "empty_capacity_records": 0,
+    "ambient_c": 24.0,
+    "max_cap": 2.444,
+    "min_cap": 1.002,
+    "status": "excluded",
+    "reason": "Inconsistent load/test protocol"
+  },
+  {
+    "battery": "B0038",
+    "valid_cycles": 47,
+    "empty_capacity_records": 0,
+    "ambient_c": 44.0,
+    "max_cap": 1.786,
+    "min_cap": 0.898,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (44C)"
+  },
+  {
+    "battery": "B0039",
+    "valid_cycles": 47,
+    "empty_capacity_records": 0,
+    "ambient_c": 44.0,
+    "max_cap": 1.772,
+    "min_cap": 0.119,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (44C)"
+  },
+  {
+    "battery": "B0040",
+    "valid_cycles": 47,
+    "empty_capacity_records": 0,
+    "ambient_c": 44.0,
+    "max_cap": 1.734,
+    "min_cap": 0.426,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (44C)"
+  },
+  {
+    "battery": "B0041",
+    "valid_cycles": 67,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.216,
+    "min_cap": 0.044,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0042",
+    "valid_cycles": 111,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.731,
+    "min_cap": 0.062,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0043",
+    "valid_cycles": 111,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.714,
+    "min_cap": 0.057,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0044",
+    "valid_cycles": 111,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.687,
+    "min_cap": 0.055,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0045",
+    "valid_cycles": 70,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.082,
+    "min_cap": 0.607,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0046",
+    "valid_cycles": 69,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.728,
+    "min_cap": 1.124,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0047",
+    "valid_cycles": 69,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.674,
+    "min_cap": 1.106,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0048",
+    "valid_cycles": 69,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.658,
+    "min_cap": 1.158,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0049",
+    "valid_cycles": 24,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 2.379,
+    "min_cap": 0.691,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (24 valid discharge cycles)"
+  },
+  {
+    "battery": "B0050",
+    "valid_cycles": 20,
+    "empty_capacity_records": 4,
+    "ambient_c": 4.0,
+    "max_cap": 2.64,
+    "min_cap": 0.033,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (20 valid discharge cycles)"
+  },
+  {
+    "battery": "B0051",
+    "valid_cycles": 24,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 2.331,
+    "min_cap": 0.643,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (24 valid discharge cycles)"
+  },
+  {
+    "battery": "B0052",
+    "valid_cycles": 4,
+    "empty_capacity_records": 21,
+    "ambient_c": 4.0,
+    "max_cap": 1.418,
+    "min_cap": 0.861,
+    "status": "excluded",
+    "reason": "Truncated/crashed run (4 valid discharge cycles)"
+  },
+  {
+    "battery": "B0053",
+    "valid_cycles": 55,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.154,
+    "min_cap": 0.98,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0054",
+    "valid_cycles": 102,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.167,
+    "min_cap": 0.74,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0055",
+    "valid_cycles": 102,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.32,
+    "min_cap": 0.799,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  },
+  {
+    "battery": "B0056",
+    "valid_cycles": 102,
+    "empty_capacity_records": 0,
+    "ambient_c": 4.0,
+    "max_cap": 1.344,
+    "min_cap": 0.785,
+    "status": "excluded",
+    "reason": "Non-room ambient temperature (4C)"
+  }
+]
