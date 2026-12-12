@@ -2,72 +2,171 @@
 
 CMPE 401 Self-Defined Project
 
-## Project Objective
-Lithium-ion batteries do not degrade in a straight line. Over repeated charge and discharge cycles, internal resistance rises, active lithium is lost, and resting periods between tests can temporarily restore part of the lost capacity. Predicting Remaining Useful Life (RUL), defined here as the number of discharge cycles left before a cell drops to a sustained 1.42 Ah end-of-life (EOL) threshold (roughly 30% fade from the 2.0 Ah rated capacity), is important for battery management systems and preventive maintenance.
+# Project Objective
 
-This repository predicts RUL directly from historical NASA PCoE cycling logs (`.mat` files) without leaking future test-cell measurements into training, scaling, or early stopping.
+Lithium-ion batteries do not lose their capacity at a constant rate. As they go through repeated charge and discharge cycles, their internal resistance increases and some active lithium is lost. However, resting between tests can sometimes cause a temporary recovery in measured capacity.
+
+This project focuses on predicting the Remaining Useful Life (RUL) of lithium-ion batteries. RUL is defined as the number of discharge cycles remaining before a battery reaches a sustained end-of-life (EOL) capacity of 1.42 Ah. This represents roughly 30% capacity loss from the rated capacity of 2.0 Ah.
+
+The project uses historical NASA PCoE battery cycling data stored in `.mat` files. The main goal is to predict RUL using past measurements without using any information from the battery being tested during training, data scaling, or early stopping.
 
 ## Dataset Audit and Curation
-Although `data/` contains 34 NASA battery files (`B0005` through `B0056`), inspecting all of them revealed that 28 files are unsuitable for unified room-temperature RUL modeling:
-- `B0025` to `B0028` (28 cycles) and `B0029` to `B0032` (40 cycles) stopped early while capacity was still between 1.56 Ah and 1.77 Ah, well above EOL.
-- `B0036` stopped at 1.559 Ah (20% fade) without reaching 1.42 Ah.
-- `B0038` to `B0048` and `B0053` to `B0056` were tested at elevated (44C) or cold (4C) chamber temperatures or under mid-test 4A load switches that caused sharp cutoff drops.
-- `B0049` to `B0052` terminated early after control software crashes (only 4 valid discharge cycles in `B0052` and empty `Capacity` arrays in `B0050`).
 
-After excluding those 28 files (full per-file log in [dataset_audit.json](results/dataset_audit.json)), six consistent 24C, 2A run-to-failure cells remain: `B0005` (122 cycles), `B0006` (106 cycles), `B0007` (160 cycles), `B0018` (93 cycles), `B0033` (109 cycles), and `B0034` (75 cycles), totaling 665 cycles and 575 sliding 16-cycle windows.
+The `data/` folder contains 34 NASA battery files, from `B0005` to `B0056`. After reviewing the data, 28 files were excluded because they were not suitable for a consistent room-temperature RUL prediction model.
+
+The main reasons for excluding these files were:
+
+- `B0025` to `B0028` (28 cycles) and `B0029` to `B0032` (40 cycles) stopped testing early. Their capacities were still between 1.56 Ah and 1.77 Ah, which is above the EOL threshold.
+- `B0036` stopped at 1.559 Ah (20% capacity loss) without reaching the 1.42 Ah threshold.
+- `B0038` to `B0048` and `B0053` to `B0056` were tested at different temperatures (44°C or 4°C) or had their discharge current changed to 4A during testing. These changes caused sudden drops in measured capacity.
+- `B0049` to `B0052` stopped early because of software problems. For example, `B0052` only had 4 valid discharge cycles, while `B0050` had empty `Capacity` arrays.
+
+After removing these 28 files, six batteries remained. All six were tested at 24°C and 2A and completed their run-to-failure tests:
+
+| Battery | Discharge Cycles |
+|---|---:|
+| B0005 | 122 |
+| B0006 | 106 |
+| B0007 | 160 |
+| B0018 | 93 |
+| B0033 | 109 |
+| B0034 | 75 |
+| **Total** | **665** |
+
+These six batteries provide 665 discharge cycles and 575 sliding windows, each containing 16 consecutive cycles.
+
+A complete record of the dataset inspection and exclusions is available in `results/dataset_audit.json`.
 
 ## Model Architecture and Deep Learning Concepts
-The primary model (`CNNBiLSTMAttention`, 50,946 parameters) combines several core deep learning components for multivariate time-series regression:
-1. **1D Convolutional Feature Extractor**: Two stacked `Conv1d` layers (`kernel_size=3`, 32 channels) with Batch Normalization, GELU activations, and dropout (0.3) learn local degradation slopes across each 16-cycle lookback window.
-2. **Two-Layer Bidirectional LSTM**: Processes the convolved sequence in forward and backward directions (`hidden_size=32` per direction) followed by Layer Normalization to capture both long-term capacity fade and short-term capacity regeneration spikes.
-3. **Temporal Self-Attention**: Computes learned softmax weights over the 16 time steps so the regression head can weight informative anchor cycles rather than relying only on the final hidden state.
-4. **Leak-Free Training and Regularization**:
-   - **Nested Leave-One-Battery-Out (LOBO) CV**: For each held-out test battery, the remaining five batteries form five inner splits (four training cells and one validation cell). Standardization parameters (`mean`, `std`) and early-stopping checkpoints come strictly from those inner splits, never from the test battery.
-   - **Huber Loss and Gradient Clipping**: `HuberLoss(delta=5.0)` and `clip_grad_norm_(max_norm=1.0)` prevent sudden capacity regeneration jumps from destabilizing gradients.
-   - **AdamW + Cosine Annealing**: Trained for 100 epochs per inner split (`lr=2e-3`, `weight_decay=1e-3`, `batch_size=64`) and ensembled across the five inner models.
 
-## Bug Fixes Made Over the Initial Repository
-Several bugs in the original repository were identified and fixed before running the final experiments:
-1. **Empty and malformed MATLAB records (`dataset.py`)**: Added bounds and `NaN` checks for empty `Capacity` arrays (`B0050`), skipped early low-current conditioning cycles, and replaced raw cell-specific offsets (such as differing cutoff voltages from 2.0V to 2.7V and initial capacities from 1.65 Ah to 2.03 Ah) with baseline-normalized health indicators referenced to each cell's first three healthy cycles.
-2. **Test-set leakage (`train.py`)**: The original `train.py` passed `val_names=[test_battery]` into `train_one_fold`, selecting checkpoints directly on the held-out test battery. Replacing this with Nested LOBO cross-validation eliminated test leakage completely.
-3. **Evaluation and reporting gaps (`evaluate.py`)**: Fixed figure sizing, added five baselines and ablation models (`Physics Extrapolation`, `Ridge`, `MLP`, `1D-CNN`, `BiLSTM`), added three nested feature sets (`minimal` with 4 features, `electro_thermal` with 10, `full` with 14), and added lifecycle-stage and regeneration-jump error stratification.
+The main model is called `CNNBiLSTMAttention`. It has 50,946 trainable parameters and combines three different deep learning methods to work with battery time-series data.
+
+**1. 1D Convolutional Feature Extractor**
+
+The model starts with two `Conv1d` layers, each using a kernel size of 3 and 32 channels. Batch Normalization, GELU activation functions, and dropout (0.3) are also used.
+
+These layers help the model identify local patterns in battery degradation, such as changes in capacity over consecutive cycles.
+
+**2. Two-Layer Bidirectional LSTM**
+
+The next part is a two-layer Bidirectional LSTM with a hidden size of 32 in each direction.
+
+Unlike a regular LSTM, a bidirectional LSTM processes the sequence in both forward and backward directions. This helps it recognize patterns across the entire 16-cycle window, including long-term capacity loss and short-term capacity recovery.
+
+Layer Normalization is applied after the LSTM to help stabilize the model.
+
+**3. Temporal Self-Attention**
+
+The attention layer assigns a learned weight to each of the 16 time steps using softmax.
+
+This allows the model to focus more on cycles that contain useful information instead of relying only on the final LSTM output.
+
+**4. Training and Regularization**
+
+Several techniques were used to make training more reliable and prevent data leakage.
+
+- **Nested Leave-One-Battery-Out (LOBO) Cross-Validation:** Each experiment holds out one battery for testing. The remaining five batteries are used for training and validation. Five inner splits are created, with four batteries used for training and one for validation in each split. Data scaling parameters (`mean`, `std`) and early-stopping checkpoints are calculated using only the training and validation batteries. The held-out test battery is never used during these steps.
+- **Huber Loss and Gradient Clipping:** `HuberLoss(delta=5.0)` is used to reduce the effect of sudden capacity changes. Gradient clipping with `max_norm=1.0` also prevents large gradients from destabilizing training.
+- **AdamW and Cosine Annealing:** The model uses AdamW with a learning rate of `2e-3` and weight decay of `1e-3`. Cosine Annealing adjusts the learning rate during training. Each inner split is trained for 100 epochs with a batch size of 64.
+- **Ensemble Prediction:** The five trained inner models are combined to produce the final prediction for each held-out battery.
+
+## Bug Fixes Made to the Original Repository
+
+Several problems were found in the original code and fixed before running the final experiments.
+
+**1. Empty and Incorrect MATLAB Records (`dataset.py`)**
+
+Some MATLAB files contained empty or incomplete records. For example, `B0050` had empty `Capacity` arrays.
+
+Bounds checks and `NaN` checks were added to handle these cases safely. Early low-current conditioning cycles were also skipped.
+
+Another issue was that different batteries started with different capacities and cutoff voltages. Their cutoff voltages ranged from 2.0V to 2.7V, while their initial capacities ranged from 1.65 Ah to 2.03 Ah.
+
+Instead of using these raw values directly, the code now calculates health indicators relative to each battery's first three healthy cycles. This makes comparisons between batteries more consistent.
+
+**2. Data Leakage During Training (`train.py`)**
+
+The original `train.py` had a problem with test data leakage. It passed `val_names=[test_battery]` into `train_one_fold`, meaning the held-out test battery was also used to select the best model checkpoint.
+
+This meant the model was indirectly using test information during training.
+
+This was fixed by introducing Nested LOBO cross-validation. The test battery is now kept completely separate from training, validation, data scaling, and checkpoint selection.
+
+**3. Evaluation and Reporting Improvements (`evaluate.py`)**
+
+The original evaluation code was also missing several useful comparisons and analysis tools.
+
+The following improvements were made:
+
+- Fixed figure sizing for the generated plots.
+- Added five baseline models: Physics Extrapolation, Ridge, MLP, 1D-CNN, and BiLSTM.
+- Added three feature sets for comparison:
+  - `minimal`: 4 features.
+  - `electro_thermal`: 10 features.
+  - `full`: 14 features.
+- Added analysis of prediction errors at different stages of battery life.
+- Added analysis of errors during sudden capacity recovery.
+- Added checks for overfitting and underfitting.
 
 ## Repository Structure
-- `dataset.py`: Audits `.mat` logs, extracts 14 causal baseline-normalized features, and builds sliding-window PyTorch datasets.
-- `model.py`: Defines `TemporalAttention`, `CNNBiLSTMAttention`, and ablation architectures (`CNN1DRegressor`, `BiLSTMRegressor`, `MLPRegressor`).
-- `train.py`: Runs leak-free Nested LOBO training and saves fold ensemble checkpoints to `checkpoints/`.
-- `evaluate.py`: Evaluates saved checkpoints, runs the feature-set and architecture ablations, performs over/underfitting and error stratification checks, and writes metrics and figures to `results/`.
-- `checkpoints/`: Saved Nested LOBO PyTorch ensemble checkpoints (`model_test_*.pt`) and `training_history.json`.
-- `results/`: Exported metrics (`metrics.json`, `ablation_results.json`, `error_analysis.json`, `dataset_audit.json`) and five summary plots.
+
+The repository is organized into the following files and folders:
+
+- `dataset.py`: Reads and checks the NASA `.mat` files, extracts 14 baseline-normalized features, and creates sliding-window datasets for PyTorch.
+- `model.py`: Contains the main `CNNBiLSTMAttention` model, the `TemporalAttention` layer, and the alternative models used for comparison (`CNN1DRegressor`, `BiLSTMRegressor`, and `MLPRegressor`).
+- `train.py`: Handles Nested LOBO training and saves the trained ensemble checkpoints in `checkpoints/`.
+- `evaluate.py`: Loads the saved models, evaluates their performance, runs feature and architecture comparisons, analyzes prediction errors, and generates plots.
+- `checkpoints/`: Stores the trained Nested LOBO models (`model_test_*.pt`) and `training_history.json`.
+- `results/`: Contains evaluation results (`metrics.json`, `ablation_results.json`, `error_analysis.json`, and `dataset_audit.json`) along with five summary plots.
 
 ## Usage Instructions
 
 ### 1. Install Dependencies
+
+Create a virtual environment and install the required packages:
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Train the Primary Model
+### 2. Train the Main Model
+
+Run the following command to train the main model:
+
 ```bash
 python train.py --epochs 100 --batch_size 64 --lr 0.002 --weight_decay 0.001
 ```
-To inspect the raw MATLAB file keys only:
+
+To inspect the keys available in the raw MATLAB files without starting training:
+
 ```bash
 python train.py --inspect_only
 ```
 
-### 3. Evaluate, Run Ablations, and Generate Plots
+### 3. Evaluate the Models and Generate Results
+
+After training, run:
+
 ```bash
 python evaluate.py --epochs 100
 ```
-Outputs are written to `results/metrics.json`, `results/ablation_results.json`, `results/error_analysis.json`, and `results/fig1_*.png` through `results/fig5_*.png`.
+
+The evaluation results and plots will be saved in the `results/` folder:
+
+- `metrics.json`
+- `ablation_results.json`
+- `error_analysis.json`
+- `fig1_*.png` through `fig5_*.png`
 
 ## Key Findings
-Across the six held-out test batteries on the full 14-feature set, `CNNBiLSTMAttention` achieves the lowest mean per-cell error and highest mean R2 among all six evaluated model families:
 
-| Model | Mean Cell RMSE (Cycles) | Mean Cell MAE (Cycles) | Mean Cell R2 | Pooled RMSE | Pooled R2 |
+The main model, `CNNBiLSTMAttention`, performed best in terms of average per-battery RMSE, MAE, and R² across the six held-out test batteries when using all 14 features.
+
+The following table compares all six model types:
+
+| Model | Mean Cell RMSE (Cycles) | Mean Cell MAE (Cycles) | Mean Cell R² | Pooled RMSE | Pooled R² |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Physics Extrapolation | 35.94 | 24.52 | -1.090 | 39.88 | -0.396 |
 | MLP (64-32) | 23.74 | 20.15 | 0.103 | 29.49 | 0.237 |
@@ -76,15 +175,21 @@ Across the six held-out test batteries on the full 14-feature set, `CNNBiLSTMAtt
 | BiLSTM (2-layer) | 16.18 | 14.90 | 0.646 | 21.16 | 0.607 |
 | **CNN-BiLSTM-Attention** | **15.58** | **14.08** | **0.685** | **21.89** | **0.580** |
 
-Per-battery LOBO results for `CNNBiLSTMAttention` (`B0005` through `B0034`):
-- `B0005`: RMSE = 14.78, MAE = 13.85, R2 = 0.771
-- `B0006`: RMSE = 6.67, MAE = 5.97, R2 = 0.936
-- `B0007`: RMSE = 38.62, MAE = 35.56, R2 = 0.149
-- `B0018`: RMSE = 12.21, MAE = 11.72, R2 = 0.706
-- `B0033`: RMSE = 13.15, MAE = 10.01, R2 = 0.765
-- `B0034`: RMSE = 8.03, MAE = 7.37, R2 = 0.785
+### Results for Each Test Battery
 
-Main takeaways:
-- Adding electro-thermal charge/discharge indicators and EIS resistance ratios improves sequence models substantially (cutting `CNNBiLSTMAttention` mean RMSE from 17.07 to 15.58 cycles), whereas a flat `MLP` overfits when extra features are added (mean RMSE worsens from 17.86 to 23.74).
-- On cycles with positive capacity regeneration jumps (`delta_cap > +0.015 Ah`, n = 59), `CNNBiLSTMAttention` cuts MAE by 35% compared to Ridge regression (11.64 vs. 17.92 cycles) because temporal convolution and attention smooth transient spikes against earlier anchor cycles.
-- The main performance ceiling occurs in early life (`RUL > 80` cycles) on `B0007`, whose 160-cycle lifespan exceeds all other cells in the training folds (75 to 122 cycles).
+The following results show how the main model performed on each of the six held-out batteries:
+
+| Battery | RMSE (Cycles) | MAE (Cycles) | R² |
+|---|---:|---:|---:|
+| B0005 | 14.78 | 13.85 | 0.771 |
+| B0006 | 6.67 | 5.97 | 0.936 |
+| B0007 | 38.62 | 35.56 | 0.149 |
+| B0018 | 12.21 | 11.72 | 0.706 |
+| B0033 | 13.15 | 10.01 | 0.765 |
+| B0034 | 8.03 | 7.37 | 0.785 |
+
+### Main Observations
+
+- **More features improved the sequence models:** Adding electro-thermal charge/discharge indicators and EIS resistance ratios reduced the CNNBiLSTMAttention mean RMSE from 17.07 to 15.58 cycles. However, adding more features made the MLP perform worse, increasing its mean RMSE from 17.86 to 23.74 cycles. This suggests that the MLP struggled to handle the additional information.
+- **Better predictions during capacity recovery:** For cycles with positive capacity recovery jumps (`delta_cap > +0.015 Ah`, n = 59), CNNBiLSTMAttention achieved an MAE of 11.64 cycles, compared to 17.92 cycles for Ridge regression. This is a 35% reduction in MAE. The convolutional and attention layers help the model recognize sudden changes without relying too heavily on a single measurement.
+- **Early battery life was more difficult to predict:** The largest performance issue occurred when RUL was above 80 cycles, particularly for B0007. Its total lifespan was 160 cycles, longer than any other battery in the training folds, which ranged from 75 to 122 cycles. This difference made early-life predictions more difficult.
